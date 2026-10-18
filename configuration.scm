@@ -1101,6 +1101,7 @@ watcher again, making the example recursive but user-paced."
                 '())))
 
     (feature-foot
+     #:primary-paste-override? #t
      #:default-terminal? #f
      #:backup-terminal? #t)
     (feature-zsh
