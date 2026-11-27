@@ -1,0 +1,26 @@
+#!~a
+# Mount the ministry share cgdd.sevs (Windows K:) at ~~/K, through the Windows
+# hotspot. Password comes from passage and is handed on stdin to mount-k-root.
+# Template for format: ~~a slots are the shell, PATH and mount-k-root.
+set -eu
+export PATH=~a
+SERVER=auth-aib-cgdd-2.auth.ad.e2.rie.gouv.fr
+SERVER_IP=10.111.194.2
+SHARE=cgdd.sevs
+MNT="$HOME/K"
+PASS_ENTRY=nicolas.graves_developpement-durable.gouv.fr
+
+if mountpoint -q "$MNT" 2>/dev/null; then
+  echo "~~/K is already mounted."; exit 0
+fi
+if ! ip route get "$SERVER_IP" 2>/dev/null | grep -q 'dev wlp0s20f3'; then
+  echo "Not on the Windows hotspot: no route to the file server. Connect to 'NUM017627 2621' first."; exit 1
+fi
+if ! getent ahostsv4 "$SERVER" >/dev/null 2>&1; then
+  echo "Cannot resolve $SERVER: is the hotspot DNS fix applied (ipv4.dns-priority -10)?"; exit 1
+fi
+mkdir -p "$MNT"
+
+passage show "$PASS_ENTRY" | head -1 | /run/privileged/bin/sudo ~a
+
+echo "Mounted //$SERVER/$SHARE at ~~/K"

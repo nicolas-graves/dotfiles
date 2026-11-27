@@ -1,0 +1,14 @@
+#!~a
+# Root half of mount-k: takes no arguments, reads the password on stdin and
+# only writes it to a root-only temp file in /run for the mount call.
+# Template for format: ~~a slots are the shell and PATH.
+set -eu
+export PATH=~a
+: "${SUDO_UID:?run through sudo}" "${SUDO_GID:?run through sudo}"
+IFS= read -r PW
+CRED=$(mktemp /run/mount-k.XXXXXX); chmod 600 "$CRED"
+trap 'rm -f "$CRED"' EXIT
+printf 'username=nicolas.graves\ndomain=auth\npassword=%s\n' "$PW" > "$CRED"
+unset PW
+mount.cifs //auth-aib-cgdd-2.auth.ad.e2.rie.gouv.fr/cgdd.sevs /home/graves/K \
+  -o "credentials=$CRED,uid=$SUDO_UID,gid=$SUDO_GID,file_mode=0600,dir_mode=0700,soft"

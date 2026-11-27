@@ -181,6 +181,62 @@
            (list (string-append %user " ALL= NOPASSWD: ALL"))))))
 
 
+(define (script-from-template name template . args)
+  "Return an executable script NAME made by formatting the TEMPLATE file with
+ARGS, one per ~a; ARGS may be strings, file-like objects or gexps."
+  (computed-file
+   name
+   #~(begin
+       (use-modules (ice-9 textual-ports))
+       (call-with-output-file #$output
+         (lambda (port)
+           (apply format port
+                  (call-with-input-file #$template get-string-all)
+                  (list #$@args))))
+       (chmod #$output #o555))))
+
+;; mount-k / umount-k: the ministry share cgdd.sevs (Windows K:) at ~/K.
+;; Only reachable through the Windows hotspot NetworkManager profile
+;; "NUM017627 2621", whose static routes and ipv4.dns-priority -10 live
+;; in NM's keyfile.  sudo still asks for the password on this machine.
+(define (feature-mount-k)
+  (define bash (file-append (@ (gnu packages bash) bash) "/bin/bash"))
+  (define coreutils (@ (gnu packages base) coreutils))
+
+  (define (bin-path . packages)
+    #~(string-join (map (lambda (dir) (string-append dir "/bin:" dir "/sbin"))
+                        (list #$@packages))
+                   ":"))
+
+  (define mount-k-root
+    (script-from-template
+     "mount-k-root" (local-file "files/mount-k-root.in")
+     bash (bin-path coreutils (@ (gnu packages samba) cifs-utils))))
+
+  (define mount-k
+    (script-from-template
+     "mount-k" (local-file "files/mount-k.in")
+     bash
+     (bin-path coreutils
+               (@ (gnu packages base) grep)
+               (@ (gnu packages base) glibc)              ; getent
+               (@ (gnu packages linux) iproute)
+               (@ (gnu packages linux) util-linux)        ; mountpoint
+               (@ (gnu packages password-utils) pass-age))
+     mount-k-root))
+
+  (define umount-k
+    (script-from-template
+     "umount-k" (local-file "files/umount-k.in")
+     bash (bin-path (@ (gnu packages linux) util-linux))))
+
+  (feature-custom-services
+   #:feature-name-prefix 'mount-k
+   #:home-services
+   (list (simple-service 'mount-k-commands home-files-service-type
+           `((".local/bin/mount-k" ,mount-k)
+             (".local/bin/umount-k" ,umount-k))))))
+
 ;; Machine record and %current-machine
 (define-record-type* <machine> machine make-machine
   machine?
@@ -1806,6 +1862,7 @@ rde, home, pull, and system subcommands only!"))))
 ;; - age integration or sequoia.
 ;; - OVH email aliases.
 ;; - maybe switch to programmer-beop: `https://github.com/luxcem/programmer-beop'
+               (feature-mount-k)
 
 ;;; Currently abandonned:
 ;; - system-connection services. see commit log.

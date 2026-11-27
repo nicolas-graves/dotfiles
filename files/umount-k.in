@@ -1,0 +1,13 @@
+#!~a
+# Unmount ~~/K. Falls back to a lazy unmount if the hotspot is already gone.
+# Template for format: ~~a slots are the shell and PATH.
+set -u
+export PATH=~a
+MNT="$HOME/K"
+if ! mountpoint -q "$MNT" 2>/dev/null; then
+  echo "~~/K is not mounted."; exit 0
+fi
+/run/privileged/bin/sudo "$(command -v umount)" "$MNT" 2>/dev/null \
+  || /run/privileged/bin/sudo "$(command -v umount)" -l "$MNT" \
+  || { echo "Failed to unmount ~~/K." >&2; exit 1; }
+echo "~~/K unmounted."
